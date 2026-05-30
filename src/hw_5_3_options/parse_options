@@ -1,0 +1,95 @@
+#!/bin/bash
+
+usage() {
+    echo "Usage: $0 [-v] [-d] [-f file] [-o value] [--] [args...]"
+    echo "  -v          verbose mode"
+    echo "  -d          dry-run mode"
+    echo "  -f file     specify input file"
+    echo "  -o value    specify option value"
+    echo "  --help      show this help"
+    exit 0
+}
+
+OPT_V=0
+OPT_D=0
+OPT_F=""
+OPT_O=""
+NON_OPT_ARGS=""
+
+STOP_OPTIONS=0
+i=1
+
+ARGS=("$@")
+
+while [[ $i -le $# ]]; do
+    arg="${ARGS[$((i-1))]}"
+    
+    if [[ $STOP_OPTIONS -eq 0 && "$arg" == "--" ]]; then
+        STOP_OPTIONS=1
+        ((i++))
+        continue
+    fi
+    
+    if [[ $STOP_OPTIONS -eq 1 || "$arg" != -* ]]; then
+        NON_OPT_ARGS="$NON_OPT_ARGS \"$arg\""
+        ((i++))
+        continue
+    fi
+    
+    if [[ "$arg" == "--help" ]]; then
+        usage
+    fi
+    
+    if [[ "$arg" =~ ^-[a-zA-Z0-9]$ ]]; then
+        case "$arg" in
+            -v)
+                OPT_V=1
+                ;;
+            -d)
+                OPT_D=1
+                ;;
+            -f)
+                ((i++))
+                if [[ $i -gt $# ]]; then
+                    echo "Error: -f requires an argument" >&2
+                    exit 1
+                fi
+                OPT_F="${ARGS[$((i-1))]}"
+                ;;
+            -o)
+                ((i++))
+                if [[ $i -gt $# ]]; then
+                    echo "Error: -o requires an argument" >&2
+                    exit 1
+                fi
+                OPT_O="${ARGS[$((i-1))]}"
+                ;;
+            *)
+                echo "Error: Unknown option $arg" >&2
+                exit 1
+                ;;
+        esac
+    else
+        echo "Error: Invalid option format $arg (only single-letter options allowed)" >&2
+        exit 1
+    fi
+    
+    ((i++))
+done
+
+echo "Parsing results:"
+echo "================"
+echo "Options found:"
+echo "  -v: $OPT_V"
+echo "  -d: $OPT_D"
+echo "  -f: $OPT_F"
+echo "  -o: $OPT_O"
+echo ""
+echo "Non-option arguments:"
+if [[ -z "$NON_OPT_ARGS" ]]; then
+    echo "  (none)"
+else
+    echo "  $NON_OPT_ARGS"
+fi
+
+exit 0
