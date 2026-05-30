@@ -1,0 +1,62 @@
+#!/bin/bash
+
+usage() {
+    echo "Usage: userhome [-f file] [username]"
+    echo "  -f file    specify password file (default: /etc/passwd)"
+    echo "  username   username to find home directory (default: current user)"
+    echo "  --help     show this help"
+    exit 0
+}
+
+PASSWD_FILE="/etc/passwd"
+USERNAME=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -f)
+            if [[ -z "$2" ]]; then
+                echo "Error: -f requires a file argument" >&2
+                exit 2
+            fi
+            PASSWD_FILE="$2"
+            shift 2
+            ;;
+        --help|--usage)
+            usage
+            ;;
+        -*)
+            echo "Error: Unknown option $1" >&2
+            usage
+            ;;
+        *)
+            if [[ -z "$USERNAME" ]]; then
+                USERNAME="$1"
+                shift
+            else
+                echo "Error: Too many arguments" >&2
+                usage
+            fi
+            ;;
+    esac
+done
+
+if [[ -z "$USERNAME" ]]; then
+    USERNAME=$(whoami)
+fi
+
+if [[ ! -f "$PASSWD_FILE" ]]; then
+    echo "Error: File '$PASSWD_FILE' not found" >&2
+    exit 2
+fi
+
+LINE=$(grep "^$USERNAME:" "$PASSWD_FILE")
+
+if [[ -z "$LINE" ]]; then
+    echo "Error: User '$USERNAME' not found in $PASSWD_FILE" >&2
+    exit 1
+fi
+
+HOME_DIR=$(echo "$LINE" | cut -d: -f6)
+
+echo "$HOME_DIR"
+exit 0
