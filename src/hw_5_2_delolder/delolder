@@ -1,0 +1,77 @@
+#!/bin/bash
+
+usage() {
+    echo "Usage: delolder [-v] [-d] N [--] dirs..."
+    echo "    -v    verbose: list deleted files"
+    echo "    -d    dry-run: only show files that would be deleted"
+    echo "     N     number of days (files older than N days will be deleted)"
+    echo "    --    stop parsing options (for dirs starting with -)"
+    echo "          dirs  directories to scan"
+    exit 0
+}
+
+VERBOSE=false
+DRY_RUN=false
+DAYS=""
+DIRS=()
+STOP_OPTIONS=false
+
+for arg in "$@"; do
+    if [[ "$STOP_OPTIONS" == false && "$arg" == "--" ]]; then
+        STOP_OPTIONS=true
+        continue
+    fi
+
+    if [[ "$STOP_OPTIONS" == false && "$arg" == "-v" ]]; then
+        VERBOSE=true
+    elif [[ "$STOP_OPTIONS" == false && "$arg" == "-d" ]]; then
+        DRY_RUN=true
+    elif [[ "$STOP_OPTIONS" == false && "$arg" == "-h" || "$arg" == "--help" ]]; then
+        usage
+    elif [[ "$STOP_OPTIONS" == false && "$arg" =~ ^- ]]; then
+        echo "Error: Unknown option $arg" >&2
+        usage
+    elif [[ -z "$DAYS" ]]; then
+        if [[ ! "$arg" =~ ^[0-9]+$ ]]; then
+            echo "Error: N must be a positive integer" >&2
+            exit 1
+        fi
+        DAYS="$arg"
+    else
+        DIRS+=("$arg")
+    fi
+done
+
+if [[ -z "$DAYS" ]]; then
+    echo "Error: N (days) is required" >&2
+    usage
+fi
+
+if [[ ${#DIRS[@]} -eq 0 ]]; then
+    echo "Error: At least one directory is required" >&2
+    usage
+fi
+
+delete_files() {
+    local dir="$1"
+    if [[ ! -d "$dir" ]]; then
+        echo "Warning: Directory '$dir' does not exist, skipping" >&2
+        return
+    fi
+
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "Dry-run for $dir:"
+        find "$dir" -type f -mtime +"$DAYS" -print
+    elif [[ "$VERBOSE" == true ]]; then
+        find "$dir" -type f -mtime +"$DAYS" -print -delete
+    else
+        find "$dir" -type f -mtime +"$DAYS" -delete
+    fi
+}
+
+for dir in "${DIRS[@]}"; do
+    delete_files "$dir"
+done
+
+exit 0
+
